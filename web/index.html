@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Casa inteligente con ESP32 | Nicolas Yantén</title>
+  <meta name="description" content="Maqueta 3D interactiva de una casa con ESP32: sensor, luces, puerta, base de datos y app. Con conexiones, datos y pruebas.">
+  <meta name="theme-color" content="#11433f">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="marca" href="https://nekoyanten.github.io/">Neko</a>
+    <nav aria-label="Secciones">
+      <a href="#maqueta">Maqueta</a><a href="#datos">Datos</a><a href="#conexiones">Conexiones</a><a href="#estructura">Estructura</a><a href="#pruebas">Pruebas</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="maqueta" class="portada" aria-labelledby="titulo">
+      <div class="intro">
+        <h1 id="titulo">Casa inteligente</h1>
+        <p>Un ESP32 mide el ambiente, maneja las luces y abre la puerta desde el celular.</p>
+      </div>
+      <div class="escena">
+        <canvas id="lienzo" aria-label="Maqueta 3D de la casa, el circuito, la nube y la app. Arrastra para girarla."></canvas>
+        <div id="etiquetas" aria-hidden="true"></div>
+        <div class="vistas" role="group" aria-label="Vista de la maqueta">
+          <button type="button" data-vista="sistema" aria-pressed="true">Sistema</button>
+          <button type="button" data-vista="casa" aria-pressed="false">Casa</button>
+          <button type="button" data-vista="conexiones" aria-pressed="false">Circuito</button>
+        </div>
+        <p id="sin3d" class="aviso" hidden>Tu navegador no pudo mostrar la maqueta 3D. Los controles y los datos funcionan igual.</p>
+      </div>
+      <aside class="mando" aria-label="Controles de la casa">
+        <p class="modo"><span id="modo">Simulación</span></p>
+        <dl class="lectura">
+          <div><dt>Temperatura</dt><dd id="temp">–</dd></div>
+          <div><dt>Humedad</dt><dd id="hum">–</dd></div>
+        </dl>
+        <div id="controles">
+          <button type="button" role="switch" aria-checked="false" data-orden="sala">Luz de la sala</button>
+          <button type="button" role="switch" aria-checked="false" data-orden="cuarto">Luz del cuarto</button>
+          <button type="button" role="switch" aria-checked="false" data-orden="cocina">Luz de la cocina</button>
+          <button type="button" role="switch" aria-checked="false" data-orden="puerta">Puerta abierta</button>
+          <button type="button" role="switch" aria-checked="false" id="vela">Acercar una vela al sensor</button>
+        </div>
+        <p id="estado" role="status"></p>
+        <div id="pieza" class="pieza" aria-live="polite"></div>
+      </aside>
+    </section>
+
+    <section id="datos" class="marco">
+      <div class="cabeza"><h2>Datos</h2><div id="fuentes" class="grupo" role="group" aria-label="De dónde salen los datos"></div></div>
+      <div class="datos">
+        <form id="captura" class="panel">
+          <h3>Cuándo tomar datos</h3>
+          <div class="grupo" role="radiogroup" aria-label="Modo">
+            <label><input type="radio" name="modo" value="tiempo_real"><span>Tiempo real</span></label>
+            <label><input type="radio" name="modo" value="programada" checked><span>Por horario</span></label>
+            <label data-local hidden><input type="radio" name="modo" value="detenida"><span>Detener</span></label>
+          </div>
+          <fieldset id="horario">
+            <legend class="oculto">Horario</legend>
+            <div class="par"><label>Desde <input type="date" name="desde" required></label><label>Hasta <input type="date" name="hasta" required></label></div>
+            <div class="dias" role="group" aria-label="Días de la semana"></div>
+            <div class="par"><label>De <input type="time" name="hora_inicio" value="00:00" required></label><label>A <input type="time" name="hora_fin" value="23:59" required></label></div>
+            <label>Cada <select name="intervalo"><option value="10">10 segundos</option><option value="60">1 minuto</option><option value="300">5 minutos</option><option value="600" selected>10 minutos</option><option value="1800">30 minutos</option><option value="3600">1 hora</option></select></label>
+          </fieldset>
+          <button class="boton" type="submit">Tomar datos</button>
+          <p id="respuesta" role="status"></p>
+        </form>
+        <div class="analisis">
+          <form id="filtro" class="filtro">
+            <label>Ver desde <input type="date" name="desde"></label><label>hasta <input type="date" name="hasta"></label>
+            <button type="button" data-rango="dia">Último día</button><button type="button" data-rango="todo">Todo</button>
+            <button type="button" id="descargar">Descargar CSV</button>
+          </form>
+          <dl id="resumen" class="resumen"></dl>
+          <p id="vacio" class="aviso" hidden></p>
+          <h3>Temperatura (°C)</h3><div id="g-temp" class="grafica"></div>
+          <h3>Humedad (%)</h3><div id="g-hum" class="grafica"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="conexiones" class="marco">
+      <div class="cabeza"><h2>Conexiones</h2><p>Toca una fila para ver ese cable en la maqueta.</p></div>
+      <div class="tabla"><table><thead><tr><th>Cable</th><th>De</th><th>A</th><th>Para qué</th></tr></thead><tbody id="tabla"></tbody></table></div>
+      <p class="nota">La pantalla usa 5 V y el ESP32 trabaja a 3,3 V. Entre SDA, SCL y el ESP32 conviene un conversor de nivel.</p>
+    </section>
+
+    <section id="estructura" class="marco">
+      <div class="cabeza"><h2>Estructura</h2></div>
+      <ol class="pasos">
+        <li><h3>Medir</h3><p>El DHT22 toma temperatura y humedad cada 3 segundos. Tras 3 fallos seguidos, la lectura se marca como inválida.</p></li>
+        <li><h3>Decidir</h3><p>El ESP32 actualiza la pantalla y prende el aviso de calor al pasar de 32 °C.</p></li>
+        <li><h3>Guardar</h3><p>Cada 10 segundos envía la lectura a Supabase por HTTPS.</p></li>
+        <li><h3>Mostrar</h3><p>La app recibe cada dato al instante, muestra el historial y calcula una tendencia.</p></li>
+        <li><h3>Responder</h3><p>Una orden de la app queda en la base de datos. El ESP32 la consulta cada 3 segundos y mueve la luz o la puerta.</p></li>
+      </ol>
+      <div class="dos">
+        <div><h3>Carpetas</h3><dl class="carpetas">
+          <dt>firmware/</dt><dd>Programa del ESP32 y prácticas con Arduino</dd>
+          <dt>supabase/</dt><dd>Tablas y permisos</dd>
+          <dt>app/</dt><dd>App móvil en Expo</dd>
+          <dt>captura/ y panel/</dt><dd>Django: guarda y filtra los datos en tu computador</dd>
+          <dt>analisis/</dt><dd>Gráficas con pandas</dd>
+          <dt>web/</dt><dd>Esta página</dd>
+        </dl></div>
+        <div><h3>Piezas</h3><div id="piezas" class="fichas"></div></div>
+      </div>
+    </section>
+
+    <section id="pruebas" class="marco">
+      <div class="cabeza"><h2>Pruebas y mejoras</h2></div>
+      <div class="dos">
+        <div>
+          <h3>Primera prueba: 28 de abril de 2026</h3>
+          <p>Dos sensores en el mismo lugar, 48 lecturas en 5 minutos. El LM35 subió de 24,9 a 29,3 °C en unos 4 segundos y llegó a 31,2 °C. El DHT11 siguió en 26,2 °C.</p>
+          <p>Un cuarto no se calienta tan rápido. Lo más probable es calor directo sobre el LM35 o un mal contacto. Los datos solos no permiten confirmarlo.</p>
+        </div>
+        <div><h3>Lecturas reales (°C)</h3><div id="g-v1" class="grafica"></div></div>
+      </div>
+      <div class="tabla"><table class="versiones">
+        <thead><tr><th></th><th>Versión 1</th><th>Versión 2</th></tr></thead>
+        <tbody>
+          <tr><th>Sensor</th><td>LM35 y DHT11</td><td>DHT22, con ±0,5 °C según el fabricante (DHT11: ±2 °C)</td></tr>
+          <tr><th>Conexión</th><td>Cable USB en el puerto COM4</td><td>Wifi, con varias redes y reconexión</td></tr>
+          <tr><th>Datos</th><td>Archivo en un computador</td><td>Base de datos en internet y copia local</td></tr>
+          <tr><th>Para verlos</th><td>Consola</td><td>Pantalla, app y esta página</td></tr>
+          <tr><th>Control</th><td>Solo medía</td><td>Tres luces, puerta y aviso de calor</td></tr>
+        </tbody></table></div>
+      <div class="cambios">
+        <article><h3>Lecturas dañadas</h3><p>Antes, cualquier error se ignoraba sin avisar. Ahora se descartan los valores imposibles y la pantalla avisa tras 3 fallos.</p>
+<pre><code><del>except:
+    return None</del>
+<ins>if (isnan(t) || t &lt; -40 || t &gt; 80)
+  if (++fallosSensor >= 3)
+    estado.sensorOk = false;</ins></code></pre></article>
+        <article><h3>Aviso que no parpadea</h3><p>Con un solo límite, una temperatura cercana prende y apaga el aviso sin parar. Con dos límites queda estable.</p>
+<pre><code><ins>if (t > 32.0)      calent = true;
+else if (t &lt; 31.0) calent = false;</ins></code></pre></article>
+        <article><h3>Nadie más abre la puerta</h3><p>La clave de la app es pública. Con las primeras reglas, un extraño podía abrir la puerta. En la prueba, la misma orden ya no cambia nada.</p>
+<pre><code><del>for update to anon using (true)</del>
+<ins>for update to authenticated
+  using (privado.es_dueno())</ins></code></pre></article>
+        <article><h3>Hora correcta</h3><p>Sin zona horaria, las lecturas aparecían con 5 horas de diferencia.</p>
+<pre><code><del>fecha timestamp</del>
+<ins>fecha timestamptz default now()</ins></code></pre></article>
+      </div>
+    </section>
+  </main>
+
+  <footer><p>De datos dispersos a algo con forma.</p><a href="https://github.com/Nekoyanten/internet-of-things">Ver código</a></footer>
+  <noscript><p class="aviso">La maqueta y las gráficas necesitan JavaScript.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

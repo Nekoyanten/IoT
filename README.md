@@ -1,56 +1,89 @@
-# Welcome to your Expo app 👋
+# Casa inteligente con ESP32
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Una casa a escala que mide temperatura y humedad, y permite manejar tres luces y la puerta desde el celular. Las lecturas se guardan en la nube y se pueden revisar por fecha.
 
-## Get started
+**[Ver la maqueta 3D interactiva](https://nekoyanten.github.io/internet-of-things/)**
 
-1. Install dependencies
+![Maqueta 3D del sistema: casa, circuito, nube y app](docs/maqueta.png)
 
-   ```bash
-   npm install
-   ```
+## Cómo funciona
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```mermaid
+flowchart LR
+  DHT22 --> ESP32
+  ESP32 -->|lectura cada 10 s| Supabase
+  Supabase -->|en vivo| App
+  App -->|órdenes| Supabase
+  Supabase -->|consulta cada 3 s| ESP32
+  ESP32 --> Casa[Luces, puerta y pantalla]
+  Supabase --> Django[Panel local en Django]
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Tecnologías
 
-### Other setup steps
+C++ (ESP32), PostgreSQL en Supabase, React Native con Expo, Python con Django y pandas, JavaScript con Three.js.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Conexiones
 
-## Learn more
+![Circuito en la protoboard](docs/circuito.png)
 
-To learn more about developing your project with Expo, look at the following resources:
+| Pieza | Pin del ESP32 |
+|---|---|
+| DHT22 | GPIO 4, 3V3 y GND. Resistencia de 10 kΩ entre datos y 3V3 |
+| Pantalla LCD I²C | SDA 21, SCL 22, 5V y GND. Conviene un conversor de nivel |
+| Luces de sala, cuarto y cocina | GPIO 25, 26 y 27, con 220 Ω |
+| Aviso de calor | GPIO 14, con 220 Ω |
+| Servo de la puerta | GPIO 13, 5V y GND |
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Probar el panel sin el circuito
 
-## Join the community
+Necesitas Python 3.12 o superior.
 
-Join our community of developers creating universal apps.
+```bash
+python -m venv .venv
+source .venv/bin/activate        # en Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+En otra terminal, con el mismo entorno activado:
+
+```bash
+python manage.py capturar --simular
+```
+
+Abre http://localhost:8000. Desde la página eliges si guardar todo o solo ciertos días y horas.
+
+## Usarlo con el circuito
+
+1. **Supabase:** ejecuta `supabase/esquema.sql`. Crea tu usuario en Authentication y desactiva los registros nuevos. Luego completa y ejecuta `supabase/accesos.example.sql`.
+2. **ESP32:** copia `secrets.example.h` como `secrets.h` en `firmware/casa_inteligente/` y pon tus datos. Instala las librerías DHT sensor library, hd44780, ESP32Servo y ArduinoJson 7.
+3. **App:** sigue `app/README.md`.
+4. **Panel:** copia `.env.example` como `.env`, complétalo y ejecuta `python manage.py capturar`.
+
+Para publicar tus lecturas reales en la página: `python manage.py exportar`.
+
+## Pruebas
+
+```bash
+python manage.py test
+```
+
+Revisan el horario, los filtros por fecha, las lecturas dañadas y la falta de internet.
+
+La primera versión comparó un LM35 y un DHT11:
+
+![El LM35 sube a 31 grados mientras el DHT11 sigue en 26](docs/primera-prueba.png)
+
+El LM35 subió más de 4 °C en unos 4 segundos y el DHT11 no cambió. Lo más probable es calor directo sobre el LM35 o un mal contacto; los datos solos no permiten confirmarlo.
+
+## Limitaciones
+
+- El ESP32 no valida el certificado HTTPS (`setInsecure`). Sirve para una demostración, no para una casa real.
+- La tendencia de la app es una línea recta sobre las últimas 30 lecturas. No es un pronóstico.
+- La maqueta pública usa datos simulados, y lo indica.
+
+## Licencia
+
+GPL-3.0. Three.js y las fuentes conservan sus propias licencias.
