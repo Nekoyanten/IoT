@@ -8,7 +8,6 @@ const RedWiFi REDES[] = {
   {"NOMBRE_DE_TU_RED", "CLAVE_DE_TU_RED"},
 };
 
-
 const char* const SUPABASE_URL = "https://TU_PROYECTO.supabase.co";
 const char* const SUPABASE_KEY = "TU_ANON_KEY";
-const char* const CLAVE_DISPOSITIVO = "yanten123456";
+const char* const CLAVE_DISPOSITIVO = "LA_MISMA_DE_accesos.sql";

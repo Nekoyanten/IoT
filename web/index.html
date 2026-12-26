@@ -24,13 +24,17 @@
         <h1 id="titulo">Casa inteligente</h1>
         <p>Un ESP32 mide el ambiente, maneja las luces y abre la puerta desde el celular.</p>
       </div>
+      <p id="guion" class="guion" role="status" hidden></p>
       <div class="escena">
         <canvas id="lienzo" aria-label="Maqueta 3D de la casa, el circuito, la nube y la app. Arrastra para girarla."></canvas>
         <div id="etiquetas" aria-hidden="true"></div>
+        <div class="pie">
+        <button type="button" class="boton" id="recorrido">Ver cómo funcionaba</button>
         <div class="vistas" role="group" aria-label="Vista de la maqueta">
           <button type="button" data-vista="sistema" aria-pressed="true">Sistema</button>
           <button type="button" data-vista="casa" aria-pressed="false">Casa</button>
           <button type="button" data-vista="conexiones" aria-pressed="false">Circuito</button>
+        </div>
         </div>
         <p id="sin3d" class="aviso" hidden>Tu navegador no pudo mostrar la maqueta 3D. Los controles y los datos funcionan igual.</p>
       </div>
@@ -46,10 +50,20 @@
           <button type="button" role="switch" aria-checked="false" data-orden="cocina">Luz de la cocina</button>
           <button type="button" role="switch" aria-checked="false" data-orden="puerta">Puerta abierta</button>
           <button type="button" role="switch" aria-checked="false" id="vela">Acercar una vela al sensor</button>
+          <button type="button" role="switch" aria-checked="false" id="wifi">Cortar el WiFi</button>
+          <button type="button" role="switch" aria-checked="false" id="sinsensor">Desconectar el sensor</button>
         </div>
         <p id="estado" role="status"></p>
         <div id="pieza" class="pieza" aria-live="polite"></div>
       </aside>
+    </section>
+
+    <section id="monitor" class="marco dos">
+      <div>
+        <h2>Lo que decía el ESP32</h2>
+        <p>La maqueta física ya no existe. Esta simulación sigue las reglas, los tiempos y los mensajes del programa original. La forma de la casa es aproximada.</p>
+      </div>
+      <pre id="consola" aria-label="Mensajes del ESP32 por el puerto serial"></pre>
     </section>
 
     <section id="datos" class="marco">
@@ -154,7 +168,7 @@ else if (t &lt; 31.0) calent = false;</ins></code></pre></article>
     </section>
   </main>
 
-  <footer><p>De datos dispersos a algo con forma.</p><a href="https://github.com/Nekoyanten/internet-of-things">Ver código</a></footer>
+  <footer><p>De datos dispersos a algo con forma.</p><a href="https://github.com/Nekoyanten/IoT">Ver código</a></footer>
   <noscript><p class="aviso">La maqueta y las gráficas necesitan JavaScript.</p></noscript>
   <script type="module" src="js/app.js"></script>
 </body>

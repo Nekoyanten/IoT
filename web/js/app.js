@@ -1,5 +1,6 @@
 import { piezas, conexiones } from './piezas.js';
 import { dibujar } from './grafica.js';
+import { Esp32, lineasLCD } from './esp32.js';
 import { Sensor, analizar, aCSV, diaISO, fechasDelHorario, leerCSV, lecturaSimulada } from './datos.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -12,7 +13,7 @@ const casa = { sala: false, cuarto: false, cocina: false, puerta: false };
 const config = await fetch('config.json').then((r) => r.json()).catch(() => ({ modo: 'publico' }));
 const esLocal = config.modo === 'local';
 let fuente = esLocal ? 'vivo' : 'simulacion';
-let lista = [], ultimoId = 0, enTiempoReal = false, ultima = null, conectado = true;
+let lista = [], ultimoId = 0, enTiempoReal = false, conectado = true;
 
 // ---- Maqueta ----
 const nombresEtiquetas = { dht: 'DHT22', esp32: 'ESP32', nube: 'Supabase', app: 'App', sala: 'Sala', cuarto: 'Cuarto', cocina: 'Cocina', puerta: 'Puerta' };
@@ -37,7 +38,7 @@ function verVista(vista) {
   $('.intro').classList.toggle('lejos', vista !== 'sistema');
   maqueta?.vista(vista);
 }
-$$('[data-vista]').forEach((b) => { b.onclick = () => verVista(b.dataset.vista); });
+$$('[data-vista]').forEach((b) => { b.onclick = () => { terminarGuion(); verVista(b.dataset.vista); }; });
 
 function mostrarPieza({ nombre, texto, pines }) {
   $('#pieza').replaceChildren(crear('h3', { textContent: nombre }), crear('p', { textContent: texto }), crear('small', { textContent: pines }));
@@ -49,47 +50,151 @@ function elegirPieza(id) {
   else $('#pieza').replaceChildren(crear('p', { textContent: 'Toca una pieza de la maqueta para saber qué hace. Arrastra para girarla.' }));
 }
 
-// ---- Luces, puerta y vela ----
-$$('[data-orden]').forEach((boton) => {
-  const id = boton.dataset.orden;
-  boton.onclick = () => {
-    if (boton.getAttribute('aria-busy') === 'true') return;
-    const valor = !casa[id];
-    boton.setAttribute('aria-checked', valor);
-    boton.setAttribute('aria-busy', 'true');
-    $('#estado').textContent = 'Orden enviada a Supabase…';
-    const llego = () => {
-      casa[id] = valor;
-      boton.removeAttribute('aria-busy');
-      if (id === 'puerta') maqueta?.puerta(valor); else maqueta?.luz(id, valor);
-      $('#estado').textContent = 'El ESP32 recibió la orden.';
-      actualizarPantallas();
-    };
-    if (maqueta) maqueta.enviarOrden(llego); else setTimeout(llego, 600);
-  };
-});
+// ---- El ESP32 y la nube simulados ----
+const nube = { control: { ...casa }, lectura: null };
 const sensor = new Sensor();
-let hayVela = false;
-$('#vela').onclick = () => {
-  hayVela = !hayVela;
-  $('#vela').setAttribute('aria-checked', hayVela);
-  maqueta?.vela(hayVela);
-  $('#estado').textContent = hayVela ? 'El sensor se está calentando.' : 'El sensor vuelve a la temperatura del cuarto.';
+let hayVela = false, haySensor = true;
+const monitor = [];
+let esp;
+esp = new Esp32({
+  nube,
+  leer: () => (haySensor ? sensor.leer(new Date()) : null),
+  avisar: alCambiar,
+  escribir(linea) {
+    monitor.push(linea);
+    if (monitor.length > 9) monitor.shift();
+    if (fuente !== 'vivo') $('#consola').textContent = monitor.join('\n');
+  },
+});
+const decir = (texto) => { $('#estado').textContent = texto; };
+
+function alCambiar(que) {
+  if (fuente === 'vivo' || !esp) return; // el primer aviso llega antes de que exista esp
+  const e = esp.estado;
+  if (que === 'orden') {
+    maqueta?.viajar('bajada', aplicarSalidas);
+    if (!maqueta) aplicarSalidas();
+    decir('El ESP32 encontró la orden y la cumplió.');
+    return;
+  }
+  if (que === 'salidas') {
+    if (casa.calor !== undefined && casa.calor !== e.calent) decir(e.calent ? 'Aviso de calor encendido: pasó de 32 °C.' : 'Aviso apagado: bajó de 31 °C.');
+    casa.calor = e.calent;
+    maqueta?.luz('calor', e.calent);
+  }
+  mostrarSimulacion();
+}
+function aplicarSalidas() {
+  for (const id of ['sala', 'cuarto', 'cocina', 'puerta']) {
+    casa[id] = esp.estado[id];
+    if (id === 'puerta') maqueta?.puerta(casa[id]); else maqueta?.luz(id, casa[id]);
+    if (nube.control[id] === casa[id]) $(`[data-orden=${id}]`).removeAttribute('aria-busy');
+  }
+  mostrarSimulacion();
+}
+function mostrarSimulacion() {
+  const { temp, hum, sensorOk } = esp.estado, leida = sensorOk || temp > 0;
+  $('#temp').textContent = leida ? `${numero(temp)} °C` : '–';
+  $('#hum').textContent = leida ? `${numero(hum, 0)} %` : '–';
+  etiquetas.dht.replaceChildren('DHT22 ', crear('b', { textContent: sensorOk ? `${numero(temp)} °C` : esp.listo ? 'sin lectura' : '' }));
+  maqueta?.flujo({ sensor: esp.listo && haySensor, red: esp.wifi });
+  // La app muestra lo último que llegó a Supabase, no lo que el sensor lee en este instante
+  maqueta?.pantallas({ lcd: esp.pantalla, lectura: nube.lectura, control: nube.control, online: esp.wifi });
+}
+
+function ordenar(id, valor) {
+  nube.control[id] = null; // todavía va en camino
+  const boton = $(`[data-orden=${id}]`);
+  boton.setAttribute('aria-checked', valor);
+  boton.setAttribute('aria-busy', 'true');
+  decir('La orden va de la app a Supabase…');
+  const llego = () => {
+    nube.control[id] = valor;
+    decir(esp.wifi ? 'Guardada en Supabase. El ESP32 pregunta cada 3 segundos.' : 'Guardada en Supabase. Espera a que vuelva el WiFi.');
+    if (esp.estado[id] === valor) boton.removeAttribute('aria-busy');
+    mostrarSimulacion();
+  };
+  if (maqueta) maqueta.viajar('orden', llego); else setTimeout(llego, 600);
+}
+function ponerVela(si) {
+  hayVela = si;
+  $('#vela').setAttribute('aria-checked', si);
+  maqueta?.vela(si);
+  decir(si ? 'El sensor se está calentando.' : 'El sensor vuelve a la temperatura del cuarto.');
+}
+function ponerWifi(si) {
+  esp.hayRed = si;
+  $('#wifi').setAttribute('aria-checked', !si);
+  decir(si ? 'Hay red otra vez. El ESP32 reintenta cada 10 segundos.' : 'Sin WiFi: la casa sigue midiendo, pero no guarda ni recibe órdenes.');
+}
+function ponerSensor(si) {
+  haySensor = si;
+  $('#sinsensor').setAttribute('aria-checked', !si);
+  decir(si ? 'Sensor conectado.' : 'Tras 3 lecturas fallidas, la pantalla muestra «Sensor error».');
+}
+$$('[data-orden]').forEach((b) => { b.onclick = () => { if (b.getAttribute('aria-busy') !== 'true') { terminarGuion(); ordenar(b.dataset.orden, b.getAttribute('aria-checked') !== 'true'); } }; });
+$('#vela').onclick = () => { terminarGuion(); ponerVela(!hayVela); };
+$('#wifi').onclick = () => { terminarGuion(); ponerWifi(!esp.hayRed); };
+$('#sinsensor').onclick = () => { terminarGuion(); ponerSensor(!haySensor); };
+
+// ---- Recorrido: la casa de principio a fin ----
+const GUION = [
+  { texto: 'Al encender, el ESP32 busca el WiFi.', vista: 'sistema', hacer: encenderDeNuevo, hasta: () => esp.listo, pausa: 2 },
+  { texto: 'Lee el DHT22 cada 3 segundos. Cada 10 guarda una lectura en Supabase y la app la muestra.', hasta: () => nube.lectura, pausa: 4 },
+  { texto: 'Desde el celular se prende la sala. La orden queda en Supabase hasta que el ESP32 pregunta.', hacer: () => ordenar('sala', true), hasta: () => casa.sala, pausa: 3 },
+  { texto: 'La puerta se abre con un servo.', vista: 'casa', hacer: () => ordenar('puerta', true), hasta: () => casa.puerta, pausa: 3 },
+  { texto: 'Una vela calienta el sensor. Al pasar de 32 °C se enciende el aviso rojo de la casa.', vista: 'sistema', hacer: () => ponerVela(true), hasta: () => casa.calor, pausa: 4 },
+  { texto: 'Se apaga al bajar de 31 °C. Ese grado de diferencia evita que parpadee.', hacer: () => ponerVela(false), hasta: () => !casa.calor, pausa: 2 },
+  { texto: 'Se cae el WiFi y alguien prende la cocina. La casa sigue midiendo y la orden espera en Supabase.', hacer: () => { ponerWifi(false); ordenar('cocina', true); }, hasta: () => !esp.wifi, pausa: 6 },
+  { texto: 'Vuelve la red y la orden pendiente se cumple sola.', hacer: () => ponerWifi(true), hasta: () => casa.cocina, pausa: 4 },
+];
+let paso = -1, falta = 0;
+function encenderDeNuevo() {
+  ponerVela(false); ponerWifi(true); ponerSensor(true);
+  sensor.extra = 0;
+  nube.lectura = null;
+  for (const id of ['sala', 'cuarto', 'cocina', 'puerta']) { nube.control[id] = false; $(`[data-orden=${id}]`).setAttribute('aria-checked', false); }
+  monitor.length = 0;
+  $('#consola').textContent = '';
+  esp.reiniciar();
+  aplicarSalidas();
+  decir('');
+}
+function irAlPaso(i) {
+  paso = i;
+  const p = GUION[i];
+  $('#guion').textContent = p.texto;
+  falta = p.pausa;
+  if (p.vista) verVista(p.vista);
+  p.hacer?.();
+}
+function terminarGuion() {
+  if (paso < 0) return;
+  paso = -1;
+  $('#guion').hidden = true;
+  $('.portada').classList.remove('contando');
+  $('#recorrido').textContent = 'Ver cómo funcionaba';
+}
+function avanzarGuion() {
+  if (paso < 0 || !GUION[paso].hasta() || falta-- > 0) return;
+  if (paso + 1 < GUION.length) irAlPaso(paso + 1); else { terminarGuion(); decir('Ahora prueba tú.'); }
+}
+$('#recorrido').onclick = () => {
+  if (paso >= 0) return terminarGuion();
+  $('#guion').hidden = false;
+  $('.portada').classList.add('contando');
+  $('#recorrido').textContent = 'Detener';
+  irAlPaso(0);
 };
 
-function actualizarPantallas() {
-  if (!ultima) return;
-  maqueta?.pantallas({ temp: ultima.temp, hum: ultima.hum, calent: ultima.calor, puerta: casa.puerta, luces: casa, online: conectado });
-}
+// Con Django, la maqueta muestra lo que manda el ESP32 real
 function mostrarLectura(lectura) {
-  const cambioAviso = ultima && ultima.calor !== lectura.calor;
-  ultima = lectura;
   $('#temp').textContent = `${numero(lectura.temp)} °C`;
   $('#hum').textContent = `${numero(lectura.hum, 0)} %`;
   etiquetas.dht.replaceChildren('DHT22 ', crear('b', { textContent: `${numero(lectura.temp)} °C` }));
   maqueta?.luz('calor', lectura.calor && conectado);
-  if (cambioAviso && fuente !== 'vivo') $('#estado').textContent = lectura.calor ? 'Aviso de calor encendido: pasó de 32 °C.' : 'Aviso apagado: bajó de 31 °C.';
-  actualizarPantallas();
+  const e = { temp: lectura.temp, hum: lectura.hum, calent: lectura.calor };
+  maqueta?.pantallas({ lcd: lineasLCD({ ...e, sensorOk: true, puerta: false, wifi: conectado }), lectura: e, control: {}, online: conectado });
 }
 
 // ---- Análisis ----
@@ -198,14 +303,14 @@ async function revisarVivo() {
     enTiempoReal = estado.modo === 'tiempo_real';
     $('#modo').textContent = !conectado ? 'Sin señal del ESP32' : estado.simulada ? 'En vivo, con datos de prueba' : 'En vivo';
     $('#estado').textContent = estado.ultima_senal ? `Última lectura: ${momento.format(new Date(estado.ultima_senal))}` : 'Ejecuta python manage.py capturar para empezar.';
-    maqueta?.activo(conectado);
+    maqueta?.flujo({ sensor: conectado, red: conectado });
     if (estado.lectura) mostrarLectura({ temp: estado.lectura[0], hum: estado.lectura[1], calor: estado.lectura[2] });
     if (nuevas.lecturas.length) {
       ultimoId = nuevas.lecturas.at(-1)[0];
       lista.push(...nuevas.lecturas.map(deApi));
       pintarDatos();
     }
-  } catch { conectado = false; maqueta?.activo(false); $('#modo').textContent = 'Servidor apagado'; }
+  } catch { conectado = false; maqueta?.flujo({ sensor: false, red: false }); $('#modo').textContent = 'Servidor apagado'; }
 }
 
 // ---- De dónde salen los datos ----
@@ -214,18 +319,19 @@ async function usarFuente(nueva) {
   fuente = nueva;
   $$('[data-fuente]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.fuente === fuente));
   filtro.desde.value = filtro.hasta.value = '';
-  lista = []; ultimoId = 0; enTiempoReal = false; ultima = null;
+  lista = []; ultimoId = 0; enTiempoReal = false;
   const vivo = fuente === 'vivo';
-  $('#controles').hidden = vivo;
+  terminarGuion();
+  $('#controles').hidden = $('#recorrido').hidden = $('#monitor').hidden = vivo;
   formulario.hidden = fuente === 'reales';
   $$('[data-local]').forEach((x) => { x.hidden = !vivo; });
   responder('');
   if (vivo) { await cargarVivo(); return revisarVivo(); }
   conectado = true;
   $('#modo').textContent = 'Simulación: los datos de esta casa son inventados';
-  $('#estado').textContent = '';
-  maqueta?.activo(true);
-  mostrarLectura(sensor.leer(new Date()));
+  decir('');
+  aplicarSalidas();
+  maqueta?.luz('calor', esp.estado.calent);
   if (fuente === 'reales') { lista = leerCSV(await fetch(config.datos).then((r) => r.text())); pintarDatos(); }
   else { if (formulario.modo.value === 'detenida') formulario.modo.value = 'programada'; verHorario(); simularCaptura(leerHorario()); }
 }
@@ -281,7 +387,11 @@ let segundos = 0;
 setInterval(() => {
   if (fuente === 'vivo') { if (++segundos % 5 === 0) revisarVivo(); return; }
   sensor.avanzar(1, hayVela);
-  const lectura = sensor.leer(new Date());
-  mostrarLectura(lectura);
-  if (fuente === 'simulacion' && enTiempoReal && ++segundos % 3 === 0) { lista.push(lectura); pintarDatos(); }
+  esp.avanzar();
+  avanzarGuion();
+  // Django guarda lo que hay en Supabase; aquí se toma directo del sensor, cada 3 segundos
+  if (fuente === 'simulacion' && enTiempoReal && ++segundos % 3 === 0 && esp.estado.sensorOk) {
+    lista.push({ t: new Date(), temp: esp.estado.temp, hum: esp.estado.hum, calor: esp.estado.calent });
+    pintarDatos();
+  }
 }, 1000);

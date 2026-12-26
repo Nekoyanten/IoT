@@ -2,7 +2,7 @@
 
 Una casa a escala que mide temperatura y humedad, y permite manejar tres luces y la puerta desde el celular. Las lecturas se guardan en la nube y se pueden revisar por fecha.
 
-**[Ver la maqueta 3D interactiva](https://nekoyanten.github.io/internet-of-things/)**
+**[Ver la maqueta 3D interactiva](https://nekoyanten.github.io/IoT/)**
 
 ![Maqueta 3D del sistema: casa, circuito, nube y app](docs/maqueta.png)
 
@@ -18,6 +18,8 @@ flowchart LR
   ESP32 --> Casa[Luces, puerta y pantalla]
   Supabase --> Django[Panel local en Django]
 ```
+
+La maqueta física ya no existe. La página la reconstruye y ejecuta las mismas reglas y tiempos del programa del ESP32, incluidos los cortes de WiFi y las fallas del sensor (`web/js/esp32.js`). La forma de la casa es aproximada.
 
 ## Tecnologías
 
@@ -68,9 +70,10 @@ Para publicar tus lecturas reales en la página: `python manage.py exportar`.
 
 ```bash
 python manage.py test
+node --test pruebas/esp32.test.mjs
 ```
 
-Revisan el horario, los filtros por fecha, las lecturas dañadas y la falta de internet.
+Revisan el horario, los filtros por fecha, las lecturas dañadas y la falta de internet. Las del ESP32 simulado revisan los tiempos, el aviso de calor, el WiFi y el sensor.
 
 La primera versión comparó un LM35 y un DHT11:
 

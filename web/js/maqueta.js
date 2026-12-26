@@ -248,10 +248,10 @@ function vela() {
   const llama = malla(new T.SphereGeometry(0.55, 16, 12), new T.MeshBasicMaterial({ color: '#ffc35a' }), [c.x, ALTO + 4.5, c.z], { contorno: false });
   llama.scale.set(1, 2, 1);
   llama.castShadow = false;
-  const luz = new T.PointLight('#ff9d3c', 90, 18, 1.5);
+  const luz = new T.PointLight('#ff9d3c', 0, 18, 1.5);
   luz.position.set(c.x, ALTO + 5, c.z + 1.5);
-  g.add(llama, luz);
-  g.userData.llama = llama;
+  g.add(llama);
+  Object.assign(g.userData, { llama, luz });
   return g;
 }
 
@@ -314,7 +314,7 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
   escena.add(casa());
   const calor = vela();
   calor.visible = false;
-  escena.add(calor);
+  escena.add(calor, calor.userData.luz); // la luz va aparte: si cambia el número de luces, la escena se recompila
 
   const cables = {};
   for (const c of conexiones) {
@@ -356,7 +356,7 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
     casa: { mira: V(-26, 5, -3), dir: V(0.12, 0.85, 1), ancho: 78, alto: 50 },
     conexiones: { mira: V(35, 3, 5), dir: V(-0.02, 1.35, 0.8), ancho: 54, alto: 42 },
   };
-  let vista = 'sistema', viaje = null, elegida = null, cableElegido = null, sucio = true, activo = false;
+  let vista = 'sistema', viaje = null, elegida = null, cableElegido = null, sucio = true, flujo = { sensor: false, red: false };
   let libre = { ancho: 1, alto: 1 };
   const distancia = ({ ancho, alto }) => {
     const t = Math.tan((camara.fov * Math.PI) / 360);
@@ -380,7 +380,7 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
         m.emissiveIntensity = cableElegido === c.id ? 0.55 : 0.12;
       }
     }
-    puntos.forEach((p) => { p.visible = activo && !cableElegido && (vista === 'sistema' || p.userData.curva === cableDht); });
+    puntos.forEach((p) => { p.visible = !cableElegido && (p.userData.curva === cableDht ? flujo.sensor : flujo.red && vista === 'sistema'); });
     for (const id of ['protoboard', 'esp32', 'dht', 'lcd', 'puerta', 'nube']) grupos[id].traverse((o) => {
       if (!o.isMesh || !o.material.emissive) return;
       o.material.emissive.set('#3fe3cb');
@@ -403,13 +403,14 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
   });
 
   // ---- Lo que muestran la LCD y el teléfono ----
-  function pantallas({ temp, hum, calent, puerta, luces, online }) {
+  function pantallas({ lcd, lectura, control, online }) {
+    const { temp, hum, calent = false } = lectura ?? {}, { puerta } = control;
     const { ctx: l, textura: tl } = grupos.lcd.userData.cara;
     l.fillStyle = '#1c4fd6'; l.fillRect(0, 0, 1024, 300);
     l.fillStyle = '#eafffb'; l.font = '600 92px "Courier New", monospace'; l.textBaseline = 'middle';
     const letras = (t, y) => [...t].forEach((x, i) => l.fillText(x, 28 + i * 61, y));
-    letras(`T:${temp.toFixed(1)}\u00b0C H:${hum.toFixed(0)}%`, 92);
-    letras(`WiFi P:${puerta ? 'ABI' : 'CER'} ${calent ? 'CAL' : ''}`, 212);
+    letras(lcd[0], 92);
+    letras(lcd[1], 212);
     tl.needsUpdate = true;
 
     const { ctx: c, textura: tt } = grupos.app.userData.cara, f = (peso, t) => { c.font = `${peso} ${t}px "Hanken Grotesk", sans-serif`; };
@@ -418,7 +419,7 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
     c.fillStyle = '#1a1a2e'; c.fillRect(0, 0, 560, 1140);
     c.fillStyle = '#fff'; f(700, 42); c.fillText('Casa Inteligente', 36, 90);
     c.fillStyle = online ? '#6ee787' : '#ff8a8a'; f(500, 26); c.fillText(online ? 'ESP32 en línea' : 'ESP32 sin señal', 36, 140);
-    [[36, `${temp.toFixed(1)}°C`, 'Temperatura', calent ? '#ff6b6b' : '#33405f'], [288, `${hum.toFixed(0)}%`, 'Humedad', '#33405f']].forEach(([x, valor, nombre, borde]) => {
+    [[36, lectura ? `${temp.toFixed(1)}°C` : '--', 'Temperatura', calent ? '#ff6b6b' : '#33405f'], [288, lectura ? `${hum.toFixed(0)}%` : '--', 'Humedad', '#33405f']].forEach(([x, valor, nombre, borde]) => {
       fondo(borde, x - 3, 187, 242, 176); fondo('#16213e', x, 190, 236, 170);
       c.fillStyle = '#fff'; f(700, 56); c.fillText(valor, x + 24, 256);
       c.fillStyle = '#aab6cc'; f(500, 26); c.fillText(calent && nombre[0] === 'T' ? 'Hace calor' : nombre, x + 24, 316);
@@ -428,8 +429,8 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
     [['sala', 'Sala'], ['cuarto', 'Cuarto'], ['cocina', 'Cocina']].forEach(([id, nombre], i) => {
       const y = 526 + i * 88;
       c.fillStyle = '#dfe6f3'; f(500, 32); c.fillText(nombre, 64, y);
-      fondo(luces[id] ? '#4caf50' : '#3a3a4a', 400, y - 26, 96, 52, 26);
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(luces[id] ? 470 : 426, y, 20, 0, 7); c.fill();
+      fondo(control[id] ? '#4caf50' : '#3a3a4a', 400, y - 26, 96, 52, 26);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(control[id] ? 470 : 426, y, 20, 0, 7); c.fill();
     });
     fondo('#16213e', 36, 800, 488, 230);
     c.fillStyle = '#fff'; f(700, 34); c.fillText('Puerta principal', 64, 850);
@@ -479,14 +480,14 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
       hoja.rotation.y = quieto || Math.abs(falta) < 0.01 ? meta : hoja.rotation.y + falta * (1 - Math.exp(-7 * dt));
       sucio = true;
     }
-    if (activo && !quieto) {
+    if ((flujo.sensor || flujo.red || calor.visible) && !quieto) {
       for (const p of puntos) { p.userData.fase = (p.userData.fase + dt * p.userData.v) % 1; p.position.copy(p.userData.curva.getPointAt(p.userData.fase)); }
       if (calor.visible) calor.userData.llama.scale.set(1, 2 + Math.sin(ahora / 90) * 0.2, 1);
       sucio = true;
     }
     for (const o of [...ordenes]) {
       o.t += dt / 1.1;
-      if (o.t >= 2) { ordenes.splice(ordenes.indexOf(o), 1); escena.remove(o.punto); o.llego(); } else o.punto.position.copy((o.t < 1 ? AIRE.orden : AIRE.bajada).getPointAt(o.t % 1));
+      if (o.t >= 1) { ordenes.splice(ordenes.indexOf(o), 1); escena.remove(o.punto); o.llego(); } else o.punto.position.copy(o.curva.getPointAt(o.t));
       sucio = true;
     }
     if (!sucio) return;
@@ -505,14 +506,17 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
     vista: irA,
     elegir(id) { elegida = id; cableElegido = null; pintar(); },
     cable(id) { cableElegido = id; elegida = null; pintar(); },
-    vela(si) { calor.visible = si; sucio = true; },
-    activo(si) { if (si !== activo) { activo = si; pintar(); } },
+    vela(si) { calor.visible = si; calor.userData.luz.intensity = si ? 90 : 0; sucio = true; },
+    flujo(nuevo) { if (nuevo.sensor !== flujo.sensor || nuevo.red !== flujo.red) { flujo = nuevo; pintar(); } },
     luz(id, si) { grupos[id].userData.prender(si); sucio = true; },
     puerta(si) { abierta = si; },
-    // La orden viaja de la app a la nube y de ahí al ESP32
-    enviarOrden(llego) {
-      if (quieto || !visible) return setTimeout(llego, 600);
-      ordenes.push({ t: 0, llego, punto: viajero(null, ORDEN, 1) });
+    // Una orden sube de la app a la nube ('orden') o baja de la nube al ESP32 ('bajada')
+    viajar(tramo, llego) {
+      if (quieto || !visible) { setTimeout(llego, 600); return; }
+      const punto = viajero(null, ORDEN, 1);
+      punto.position.copy(AIRE[tramo].getPointAt(0));
+      punto.visible = vista === 'sistema';
+      ordenes.push({ t: 0, llego, curva: AIRE[tramo], punto });
     },
     pantallas,
   };

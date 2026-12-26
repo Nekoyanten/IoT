@@ -1,11 +1,13 @@
-# App
+# App de la casa inteligente
 
-Estos archivos van dentro de un proyecto de Expo que use la carpeta `src/app`.
+App en Expo para ver la temperatura y la humedad, y manejar las luces y la puerta.
 
-```bash
-npx expo install @supabase/supabase-js @react-native-async-storage/async-storage react-native-url-polyfill
-```
+1. Copia `.env.example` como `.env` y pon los datos de tu proyecto de Supabase.
+2. Instala y ejecuta:
 
-1. Copia `lib/` y `src/app/index.tsx` a tu proyecto.
-2. Copia `.env.example` como `.env` y pon tus datos.
-3. Ejecuta `npx expo start -c` y entra con el usuario que creaste en Supabase.
+   ```bash
+   npm install
+   npx expo start -c
+   ```
+
+3. Entra con el usuario que creaste en Supabase.

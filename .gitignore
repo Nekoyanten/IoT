@@ -435,3 +435,4 @@ accesos.sql
 
 # La regla lib/ es para Python; esta carpeta sí se sube
 !app/lib/
+!app/**/*.module.css

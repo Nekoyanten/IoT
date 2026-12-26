@@ -25,6 +25,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py test
+      - run: node --test pruebas/esp32.test.mjs
 
   publicar:
     needs: pruebas
