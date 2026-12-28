@@ -37,7 +37,7 @@ const hueco = (fila, col, y = ALTO) => V(PROTO.x + col - 15.5, y, PROTO.z + FILA
 function protoboard() {
   const g = new T.Group();
   g.add(caja(33, ALTO, 21, '#f1f6f3', [PROTO.x, ALTO / 2, PROTO.z]));
-  g.add(caja(33, 0.1, 1, '#c5d3ce', [PROTO.x, ALTO + 0.01, PROTO.z], { contorno: false }));
+  g.add(caja(33, 0.1, 1, '#cfc6e0', [PROTO.x, ALTO + 0.01, PROTO.z], { contorno: false }));
   for (const [z, color] of [[7.2, '#e5484d'], [9.8, '#3b82d6'], [-9.8, '#e5484d'], [-7.2, '#3b82d6']]) {
     g.add(caja(30, 0.06, 0.16, color, [PROTO.x, ALTO + 0.03, PROTO.z + z], { contorno: false }));
   }
@@ -47,7 +47,7 @@ function protoboard() {
   lugares.forEach((p, i) => huecos.setMatrixAt(i, new T.Matrix4().setPosition(p)));
   g.add(huecos);
   const { textura } = dibujo(2048, 1304, (c) => {
-    c.fillStyle = '#51635f'; c.font = '600 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#5c5278'; c.font = '600 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     const px = (x) => ((x + 16.5) / 33) * 2048, pz = (z) => ((z + 10.5) / 21) * 1304;
     for (const col of [1, 5, 10, 15, 20, 25, 30]) for (const z of [6.4, -6.4]) c.fillText(col, px(col - 15.5), pz(z));
     for (const f of 'abcdefghij') for (const x of [-15.6, 15.6]) c.fillText(f, px(x), pz(FILAS[f]));
@@ -59,9 +59,9 @@ function protoboard() {
   return g;
 }
 
-const pata = (g, fila, col, arriba) => { const p = hueco(fila, col); g.add(tubo([V(p.x, ALTO - 0.4, p.z), V(p.x, ALTO + 0.6, p.z), arriba], 0.11, '#c9d3d2')); };
+const pata = (g, fila, col, arriba) => { const p = hueco(fila, col); g.add(tubo([V(p.x, ALTO - 0.4, p.z), V(p.x, ALTO + 0.6, p.z), arriba], 0.11, '#d2cbe0')); };
 
-function letrero(ancho, alto, texto, tamano, color = '#eafffb') {
+function letrero(ancho, alto, texto, tamano, color = '#f4edff') {
   const { textura } = dibujo(512, Math.round((512 * alto) / ancho), (c) => {
     c.fillStyle = color; c.font = `700 ${tamano}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(texto, 256, (256 * alto) / ancho);
@@ -77,9 +77,9 @@ const pin = (nombre, lado = FRENTE) => V(ESP.x - 8 + lado.indexOf(nombre), ESP.y
 
 function esp32() {
   const g = new T.Group(), { x, y, z } = ESP;
-  g.add(caja(21.4, 0.6, 11, '#17302f', [x, y, z]));
+  g.add(caja(21.4, 0.6, 11, '#241a40', [x, y, z]));
   const { textura } = dibujo(2048, 1052, (c) => {
-    c.fillStyle = '#eafffb'; c.font = '600 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#f4edff'; c.font = '600 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     [[FRENTE, 0.8], [ATRAS, 0.2]].forEach(([lado, v]) => lado.forEach((t, i) => {
       c.save(); c.translate(((2.7 + i) / 21.4) * 2048, v * 1052); c.rotate(-Math.PI / 2); c.fillText(t, 0, 0); c.restore();
     }));
@@ -89,32 +89,32 @@ function esp32() {
   g.add(letras);
   for (const lado of [FRENTE, ATRAS]) {
     const zp = z + (lado === FRENTE ? 5 : -5);
-    g.add(caja(19, 0.9, 0.9, '#0d1918', [x + 1, y - 0.7, zp]));
+    g.add(caja(19, 0.9, 0.9, '#120d1e', [x + 1, y - 0.7, zp]));
     lado.forEach((_, i) => g.add(caja(0.26, 3.6, 0.26, '#d8b45a', [x - 8 + i, y + 0.1, zp], { contorno: false })));
   }
-  g.add(caja(7, 1.2, 6, '#c9d3d2', [x - 5, y + 0.9, z], { metalness: 0.5, roughness: 0.35 }));
+  g.add(caja(7, 1.2, 6, '#d2cbe0', [x - 5, y + 0.9, z], { metalness: 0.5, roughness: 0.35 }));
   const nombre = letrero(6, 2, 'ESP32', 130, '#22302f');
   nombre.rotation.x = -Math.PI / 2; nombre.position.set(x - 5, y + 1.53, z);
   g.add(nombre);
-  g.add(caja(2, 0.12, 6, '#0d1918', [x - 9.6, y + 0.36, z])); // antena
-  g.add(caja(2.4, 1.1, 3, '#c9d3d2', [x + 10, y + 0.8, z], { metalness: 0.5 })); // USB
-  for (const dz of [-2.6, 2.6]) g.add(caja(1.6, 0.8, 1.2, '#0d1918', [x + 7.6, y + 0.7, z + dz]));
-  g.add(caja(2, 0.5, 2, '#0d1918', [x + 2, y + 0.55, z]));
+  g.add(caja(2, 0.12, 6, '#120d1e', [x - 9.6, y + 0.36, z])); // antena
+  g.add(caja(2.4, 1.1, 3, '#d2cbe0', [x + 10, y + 0.8, z], { metalness: 0.5 })); // USB
+  for (const dz of [-2.6, 2.6]) g.add(caja(1.6, 0.8, 1.2, '#120d1e', [x + 7.6, y + 0.7, z + dz]));
+  g.add(caja(2, 0.5, 2, '#120d1e', [x + 2, y + 0.55, z]));
   return g;
 }
 
 function dht22() {
   const g = new T.Group(), c = hueco('d', 5.5);
   g.add(caja(5.9, 7.4, 2.7, '#f7fbfa', [c.x, ALTO + 5, c.z]));
-  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) g.add(caja(0.85, 0.45, 0.06, '#7f9490', [c.x - 1.72 + k * 1.15, ALTO + 3 + f * 0.9, c.z + 1.37], { contorno: false }));
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) g.add(caja(0.85, 0.45, 0.06, '#8d82a6', [c.x - 1.72 + k * 1.15, ALTO + 3 + f * 0.9, c.z + 1.37], { contorno: false }));
   [4, 5, 6, 7].forEach((col) => pata(g, 'd', col, V(hueco('d', col).x, ALTO + 1.5, c.z)));
-  g.add(resistencia(hueco('a', 5), hueco('+', 5), ['#7a4a21', '#17211f', '#f08a24', '#c9a13b']));
+  g.add(resistencia(hueco('a', 5), hueco('+', 5), ['#7a4a21', '#1b1628', '#f08a24', '#c9a13b']));
   return g;
 }
 
 function resistencia(desde, hasta, bandas) {
   const g = new T.Group(), y = ALTO + 1, medio = desde.clone().lerp(hasta, 0.5), dir = hasta.clone().sub(desde).normalize();
-  g.add(tubo([V(desde.x, ALTO - 0.3, desde.z), V(desde.x, y, desde.z).addScaledVector(dir, 0.2), V(hasta.x, y, hasta.z).addScaledVector(dir, -0.2), V(hasta.x, ALTO - 0.3, hasta.z)], 0.1, '#c9d3d2'));
+  g.add(tubo([V(desde.x, ALTO - 0.3, desde.z), V(desde.x, y, desde.z).addScaledVector(dir, 0.2), V(hasta.x, y, hasta.z).addScaledVector(dir, -0.2), V(hasta.x, ALTO - 0.3, hasta.z)], 0.1, '#d2cbe0'));
   const girar = (m) => { m.quaternion.setFromUnitVectors(V(0, 1, 0), dir); return m; };
   g.add(girar(cilindro(0.45, 2.3, '#e6cf9f', [medio.x, y, medio.z], { contorno: false })));
   bandas.forEach((color, i) => { const p = medio.clone().addScaledVector(dir, -0.8 + i * 0.5); g.add(girar(cilindro(0.47, 0.22, color, [p.x, y, p.z], { contorno: false }))); });
@@ -128,12 +128,12 @@ const pinLcd = (i) => V(LCD.x + 17, 1.3, LCD.z - 4 + i); // GND, VCC, SDA, SCL
 function lcd() {
   const g = new T.Group(), plano = new T.Group();
   plano.position.set(LCD.x, 5.2, LCD.z); plano.rotation.x = -0.75;
-  plano.add(caja(31.5, 14, 0.6, '#1c6b4f', [0, 0, 0]), caja(28, 9.6, 1.6, '#17211f', [0, 0, 0.8]));
+  plano.add(caja(31.5, 14, 0.6, '#1c6b4f', [0, 0, 0]), caja(28, 9.6, 1.6, '#1b1628', [0, 0, 0.8]));
   const cara = dibujo(1024, 300, () => {});
   const vidrio = new T.Mesh(new T.PlaneGeometry(25.6, 7.4), new T.MeshBasicMaterial({ map: cara.textura }));
   vidrio.position.z = 1.63;
   plano.add(vidrio);
-  g.add(plano, caja(3, 1.2, 6, '#17302f', [LCD.x + 16, 0.6, LCD.z - 2.5]));
+  g.add(plano, caja(3, 1.2, 6, '#241a40', [LCD.x + 16, 0.6, LCD.z - 2.5]));
   g.userData.cara = cara;
   return g;
 }
@@ -147,9 +147,9 @@ function casa() {
   const g = new T.Group(), { x0, x1, z0, z1, alto } = CASA, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const pared = '#f1f6f3', baja = 5;
   const muro = (w, h, d, x, z, color = pared) => g.add(caja(w, h, d, color, [x, 0.8 + h / 2, z]));
-  g.add(caja(x1 - x0 + 4, 0.8, z1 - z0 + 4, '#c5d3ce', [cx, 0.4, cz]));
+  g.add(caja(x1 - x0 + 4, 0.8, z1 - z0 + 4, '#cfc6e0', [cx, 0.4, cz]));
   g.add(caja(36, 0.06, z1 - z0, '#e3c79d', [x0 + 18, 0.84, cz], { contorno: false }));
-  g.add(caja(x1 - x0 - 36, 0.06, z1 - z0, '#d5e6e1', [x1 - (x1 - x0 - 36) / 2, 0.84, cz], { contorno: false }));
+  g.add(caja(x1 - x0 - 36, 0.06, z1 - z0, '#ddd4ec', [x1 - (x1 - x0 - 36) / 2, 0.84, cz], { contorno: false }));
   muro(x1 - x0 + 1, alto, 1, cx, z0);
   muro(1, alto, z1 - z0, x0, cz);
   muro(1, baja, z1 - z0, x1, cz);
@@ -166,18 +166,18 @@ function casa() {
   }
   const mueble = (w, h, d, color, x, z, y = 0.86) => g.add(caja(w, h, d, color, [x, y + h / 2, z]));
   // Sala
-  mueble(5, 2.6, 13, '#1fa08f', x0 + 4, 6); mueble(1.6, 5, 13, '#178576', x0 + 1.8, 6);
+  mueble(5, 2.6, 13, '#8a5cf0', x0 + 4, 6); mueble(1.6, 5, 13, '#6a3fd0', x0 + 1.8, 6);
   mueble(6, 1.6, 6, '#8a6242', x0 + 13, 6);
   // Cuarto
   mueble(13, 2.4, 12, '#8a6242', x0 + 9, -16); mueble(12, 1.4, 11.4, '#f7fbfa', x0 + 9, -16, 3.2); mueble(8, 0.4, 11.6, '#4a8fd0', x0 + 11.2, -16, 4.55);
-  mueble(2.6, 1, 7, '#dcebe7', x0 + 4.4, -16, 4.6);
+  mueble(2.6, 1, 7, '#e6dff2', x0 + 4.4, -16, 4.6);
   // Cocina
-  mueble(22, 5, 5, '#f7fbfa', -9, z0 + 3.4); mueble(22.4, 0.5, 5.4, '#33504c', -9, z0 + 3.4, 5.86);
-  mueble(5.5, 11, 5.4, '#b9c9c6', -18, z0 + 3.6);
-  for (const dx of [-1.4, 1.4]) for (const dz of [-1.1, 1.1]) g.add(cilindro(0.85, 0.1, '#17211f', [-5 + dx * 1.1, 6.42, z0 + 3.4 + dz], { contorno: false }));
+  mueble(22, 5, 5, '#f7fbfa', -9, z0 + 3.4); mueble(22.4, 0.5, 5.4, '#453a62', -9, z0 + 3.4, 5.86);
+  mueble(5.5, 11, 5.4, '#c2b8d8', -18, z0 + 3.6);
+  for (const dx of [-1.4, 1.4]) for (const dz of [-1.1, 1.1]) g.add(cilindro(0.85, 0.1, '#1b1628', [-5 + dx * 1.1, 6.42, z0 + 3.4 + dz], { contorno: false }));
   mueble(9, 0.6, 7, '#8a6242', -9, 3, 5);
   for (const dx of [-3.6, 3.6]) for (const dz of [-2.6, 2.6]) mueble(0.6, 4.2, 0.6, '#6d4c32', -9 + dx, 3 + dz);
-  for (const dx of [-7, 7]) mueble(3.4, 3, 3.4, '#1fa08f', -9 + dx, 3);
+  for (const dx of [-7, 7]) mueble(3.4, 3, 3.4, '#8a5cf0', -9 + dx, 3);
   return g;
 }
 
@@ -198,8 +198,8 @@ function lampara(cuarto) {
   const c = LUCES[cuarto], g = bombillo(c, '#ffd98a', 62);
   // El LED cuelga de un brazo que sale de la pared
   const pared = { sala: V(CASA.x0, 14.6, c.z), cuarto: V(c.x, 14.6, CASA.z0), cocina: V(c.x, 14.6, CASA.z0) }[cuarto];
-  g.add(tubo([pared, pared.clone().lerp(V(c.x, 14.8, c.z), 0.5), V(c.x, 14.8, c.z)], 0.2, '#33504c'), cilindro(0.16, 1.6, '#33504c', [c.x, 14, c.z], { contorno: false }));
-  const pantalla = malla(new T.ConeGeometry(2.3, 1.8, 24, 1, true), '#1fa08f', [c.x, 13.6, c.z], { contorno: false });
+  g.add(tubo([pared, pared.clone().lerp(V(c.x, 14.8, c.z), 0.5), V(c.x, 14.8, c.z)], 0.2, '#453a62'), cilindro(0.16, 1.6, '#453a62', [c.x, 14, c.z], { contorno: false }));
+  const pantalla = malla(new T.ConeGeometry(2.3, 1.8, 24, 1, true), '#8a5cf0', [c.x, 13.6, c.z], { contorno: false });
   pantalla.material.side = T.DoubleSide;
   g.add(pantalla);
   return g;
@@ -219,23 +219,23 @@ function puerta() {
 function nube() {
   const g = new T.Group();
   for (const [x, y, z, r] of [[0, 0, 0, 6], [-6.5, -1.6, 0.5, 4.3], [6.8, -1.3, 0, 4.8], [-2.5, 2.4, -1, 4.6], [3.4, 2, 0.4, 4.4]]) {
-    const m = malla(new T.SphereGeometry(r, 32, 20), '#effffb', [x, y, z], { contorno: false, emissive: '#3fe3cb', roughness: 0.9 });
+    const m = malla(new T.SphereGeometry(r, 32, 20), '#f6f0ff', [x, y, z], { contorno: false, emissive: '#b48cff', roughness: 0.9 });
     m.scale.z = 0.8;
     m.castShadow = false;
     g.add(m);
   }
-  for (let i = 0; i < 3; i++) g.add(cilindro(3, 1.5, i % 2 ? '#2ab7a4' : '#1fa08f', [0, -3.4 + i * 1.75, 5.2]));
+  for (let i = 0; i < 3; i++) g.add(cilindro(3, 1.5, i % 2 ? '#a67dff' : '#8a5cf0', [0, -3.4 + i * 1.75, 5.2]));
   g.position.set(46, 38, -26);
   return g;
 }
 
 function telefono() {
   const g = new T.Group();
-  g.add(caja(16, 32, 1.4, '#17211f', [0, 16.6, 0]));
+  g.add(caja(16, 32, 1.4, '#1b1628', [0, 16.6, 0]));
   const cara = dibujo(560, 1140, () => {});
   const vidrio = new T.Mesh(new T.PlaneGeometry(14.8, 30.2), new T.MeshBasicMaterial({ map: cara.textura }));
   vidrio.position.set(0, 16.6, 0.73);
-  g.add(vidrio, caja(12, 1.2, 8, '#c5d3ce', [0, 0.6, 0]));
+  g.add(vidrio, caja(12, 1.2, 8, '#cfc6e0', [0, 0.6, 0]));
   g.position.set(75, 0, 2); g.rotation.y = -0.3;
   g.traverse((o) => { o.castShadow = false; });
   g.userData.cara = cara;
@@ -294,7 +294,7 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
   Object.assign(control, { enableDamping: true, enablePan: false, enableZoom: false, maxPolarAngle: 1.45, minPolarAngle: 0.15 });
   lienzo.style.touchAction = 'pan-y'; // en celular, deslizar hacia abajo mueve la página
 
-  escena.add(new T.HemisphereLight('#eafffb', '#2a6b66', 2.1));
+  escena.add(new T.HemisphereLight('#f4edff', '#4a3a86', 2.1));
   const sol = new T.DirectionalLight('#ffffff', 2.4);
   sol.position.set(45, 100, 60); sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048); sol.shadow.radius = 4; sol.shadow.bias = -0.0006;
@@ -330,7 +330,7 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
   }
 
   // Puntos de luz: los datos (celeste verdoso) y las órdenes (amarillo) que viajan
-  const DATO = '#3fe3cb', ORDEN = '#ffd23f';
+  const DATO = '#b48cff', ORDEN = '#ffd23f';
   const viajero = (curva, color, r = 0.75) => {
     const m = new T.Mesh(new T.SphereGeometry(r, 12, 8), new T.MeshBasicMaterial({ color }));
     m.add(new T.Mesh(new T.SphereGeometry(r * 2.1, 12, 8), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false })));
@@ -383,7 +383,7 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
     puntos.forEach((p) => { p.visible = !cableElegido && (p.userData.curva === cableDht ? flujo.sensor : flujo.red && vista === 'sistema'); });
     for (const id of ['protoboard', 'esp32', 'dht', 'lcd', 'puerta', 'nube']) grupos[id].traverse((o) => {
       if (!o.isMesh || !o.material.emissive) return;
-      o.material.emissive.set('#3fe3cb');
+      o.material.emissive.set('#b48cff');
       o.material.emissiveIntensity = (id === elegida ? 0.28 : 0) + (id === 'nube' ? 0.12 : 0);
     });
     sucio = true;
@@ -407,7 +407,7 @@ export function crearMaqueta(lienzo, { alElegir, etiquetas, margenes }) {
     const { temp, hum, calent = false } = lectura ?? {}, { puerta } = control;
     const { ctx: l, textura: tl } = grupos.lcd.userData.cara;
     l.fillStyle = '#1c4fd6'; l.fillRect(0, 0, 1024, 300);
-    l.fillStyle = '#eafffb'; l.font = '600 92px "Courier New", monospace'; l.textBaseline = 'middle';
+    l.fillStyle = '#f4edff'; l.font = '600 92px "Courier New", monospace'; l.textBaseline = 'middle';
     const letras = (t, y) => [...t].forEach((x, i) => l.fillText(x, 28 + i * 61, y));
     letras(lcd[0], 92);
     letras(lcd[1], 212);

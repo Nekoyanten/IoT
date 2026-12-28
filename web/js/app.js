@@ -199,7 +199,7 @@ function mostrarLectura(lectura) {
 
 // ---- Análisis ----
 const filtro = $('#filtro');
-const COLOR = { temp: '#21aa97', hum: '#4d9fdc', lm35: '#21aa97', dht: '#d08a3a' };
+const COLOR = { temp: '#a87bff', hum: '#5ab4f0', lm35: '#a87bff', dht: '#e0a33e' };
 function filtrada() {
   const desde = filtro.desde.value, hasta = filtro.hasta.value;
   return lista.filter(({ t }) => (!desde || diaISO(t) >= desde) && (!hasta || diaISO(t) <= hasta));
